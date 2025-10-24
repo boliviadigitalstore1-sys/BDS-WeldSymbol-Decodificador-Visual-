@@ -1,0 +1,1 @@
+# BDS-WeldSymbol-Decodificador-Visual-
