@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BDS WeldSymbol: Decodificador Visual</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración de colores y estética profesional -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'bds-red': '#E3001B',       // Rojo principal de la marca
+                        'bds-yellow': '#FFCC00',    // Amarillo para contraste/resaltado
+                        'bds-dark-bg': '#1a1a1a',   // Fondo principal oscuro (taller)
+                        'bds-gray': '#4a4a4a',      // Separadores y elementos inactivos
+                        'bds-light': '#E0E0E0',     // Texto principal
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos generales para legibilidad y estética técnica */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a1a;
+            color: #E0E0E0;
+        }
+        .app-container {
+            max-width: 480px; /* Un poco más ancho para símbolos */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            border: 1px solid #2c2c2c;
+        }
+        .symbol-card {
+            background-color: #2c2c2c;
+            border: 2px solid #4a4a4a;
+            transition: all 0.2s;
+        }
+        .symbol-card:hover {
+            border-color: #FFCC00;
+            transform: translateY(-2px);
+            cursor: pointer;
+        }
+        .selected {
+            border-color: #E3001B !important;
+            background-color: rgba(227, 0, 27, 0.2);
+            font-weight: 600;
+        }
+        /* Estilos para el SVG de Diagrama Clave */
+        .diagram-svg path, .diagram-svg line {
+            stroke: #E0E0E0;
+            stroke-width: 2;
+            fill: none;
+        }
+        .diagram-svg .weld-area {
+            fill: #E3001B; /* Rojo para el área de soldadura */
+            stroke: #E3001B;
+        }
+        .diagram-svg .reference-line {
+            stroke: #FFCC00; /* Amarillo para la línea de referencia */
+            stroke-width: 3;
+        }
+    </style>
+    <!-- Íconos simples para navegación -->
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+<body class="p-4 flex flex-col items-center min-h-screen">
+
+    <!-- BDS WeldSymbol Application -->
+    <div id="app" class="app-container w-full h-auto min-h-[600px] bg-bds-dark-bg p-6 rounded-2xl flex flex-col justify-between">
+        
+        <!-- Encabezado de la App -->
+        <div class="text-center mb-6">
+            <h1 class="text-3xl font-black text-bds-red">BDS WeldSymbol</h1>
+            <p class="text-sm text-gray-400 mt-1">Decodificador Visual AWS A2.4 (OFFLINE)</p>
+        </div>
+
+        <!-- Barra de Búsqueda (Opcional, pero útil) -->
+        <input type="text" id="search-input" placeholder="Buscar por nombre del símbolo (ej: Filete, Bisel)" 
+               class="w-full p-3 mb-4 rounded-lg bg-bds-gray text-bds-light border border-transparent focus:border-bds-yellow focus:outline-none placeholder-gray-500 transition">
+
+        <!-- Vistas de la Aplicación -->
+        <div class="flex-grow overflow-y-auto pb-4">
+            
+            <!-- Vista de Navegación/Filtrado (Activa al inicio) -->
+            <div id="navigation-view">
+                <h2 class="text-xl font-semibold mb-3 border-b border-bds-gray pb-1 text-bds-yellow">1. Seleccione la Forma Básica</h2>
+                
+                <div id="basic-symbol-selectors" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <!-- Símbolos básicos se renderizarán aquí -->
+                </div>
+
+                <h2 class="text-xl font-semibold mt-6 mb-3 border-b border-bds-gray pb-1 text-bds-yellow">2. Símbolos Suplementarios</h2>
+                <p class="text-sm text-gray-400 mb-2">Seleccione para filtrar por requisitos especiales.</p>
+                <div id="supplementary-symbol-selectors" class="grid grid-cols-2 gap-3">
+                    <!-- Símbolos suplementarios se renderizarán aquí -->
+                </div>
+
+                <div id="results-list" class="mt-6 space-y-3">
+                    <!-- Lista de resultados se mostrará aquí después de filtrar/buscar -->
+                </div>
+            </div>
+
+            <!-- Vista de Detalle del Símbolo (Oculta inicialmente) -->
+            <div id="detail-view" class="hidden">
+                <button id="back-button" class="text-bds-yellow mb-4 hover:text-bds-red transition">
+                    <i class="fas fa-arrow-left mr-2"></i> Volver a la Búsqueda
+                </button>
+                
+                <div class="bg-bds-gray p-4 rounded-xl space-y-4">
+                    <h3 class="text-2xl font-bold text-bds-red" id="detail-name"></h3>
+                    <p class="text-sm italic text-bds-yellow" id="detail-aws"></p>
+                    
+                    <!-- Contenedor del Símbolo Completo -->
+                    <div class="p-4 bg-bds-dark-bg rounded-lg border-2 border-bds-yellow text-center">
+                        <p class="text-3xl font-mono text-bds-light" id="detail-full-symbol">Símbolo Visual Aquí</p>
+                    </div>
+
+                    <!-- Diagrama Clave 3D/2D -->
+                    <h4 class="text-lg font-semibold text-bds-light pt-2 border-t border-gray-600">Representación en la Pieza</h4>
+                    <div id="detail-diagram" class="w-full bg-bds-dark-bg p-4 rounded-lg flex justify-center items-center">
+                        <!-- El SVG de la ilustración se inyectará aquí -->
+                    </div>
+
+                    <h4 class="text-lg font-semibold text-bds-light pt-2 border-t border-gray-600">Explicación y Uso</h4>
+                    <p class="text-base text-bds-light" id="detail-explanation"></p>
+
+                    <h4 class="text-lg font-semibold text-bds-light pt-2 border-t border-gray-600">Interpretación de Dimensiones</h4>
+                    <p class="text-sm text-gray-400" id="detail-dimensions"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Descargo de Responsabilidad (Fijo en la parte inferior) -->
+        <div class="text-xs text-center text-gray-500 mt-4 pt-4 border-t border-bds-gray">
+            Descargo: Siempre siga las especificaciones exactas del plano o del Ingeniero. Esta App es una guía de referencia rápida.
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS OFFLINE DE SÍMBOLOS AWS A2.4 ---
+        // (Estructura: name, awsCode, basicType, supplementary, fullSymbol, explanation, diagramSVG, dimensions)
+        const WELD_SYMBOLS_DB = [
+            {
+                id: 'filete', name: 'Soldadura de Filete (Fillet Weld)', awsCode: 'F', basicType: 'Filete', supplementary: [],
+                fullSymbol: '/\\', // Representación ASCII simplificada
+                explanation: 'Indica una soldadura triangular aplicada en la esquina de una unión en T, solapada o de esquina. Es el tipo de soldadura más común.',
+                dimensions: 'El número a la izquierda del símbolo es el TAMAÑO o pierna del filete (leg size).',
+                diagramSVG: '<svg class="diagram-svg" width="100%" height="100" viewBox="0 0 200 100"><rect x="10" y="50" width="90" height="40" fill="#4a4a4a"/><rect x="100" y="10" width="90" height="40" fill="#4a4a4a"/><path class="weld-area" d="M100 50 L100 10 L140 50 Z" stroke-width="0"/></svg>',
+            },
+            {
+                id: 'biselv', name: 'Soldadura de Bisel en V (Single-V-Groove)', awsCode: 'V', basicType: 'Bisel', supplementary: [],
+                fullSymbol: 'V',
+                explanation: 'Requiere la preparación de un solo borde con forma de V. Se utiliza en uniones a tope. Común para materiales gruesos.',
+                dimensions: 'El ángulo de apertura y el espaciado de raíz se indican en el símbolo.',
+                diagramSVG: '<svg class="diagram-svg" width="100%" height="100" viewBox="0 0 200 100"><rect x="10" y="50" width="90" height="40" fill="#4a4a4a"/><rect x="100" y="50" width="90" height="40" fill="#4a4a4a"/><path d="M95 90 L100 60 L105 90" stroke="#E0E0E0" stroke-width="2" fill="none"/><path class="weld-area" d="M98 90 L100 60 L102 90 Z" stroke-width="0"/></svg>',
+            },
+            {
+                id: 'tapón', name: 'Soldadura de Tapón/Ranura (Plug or Slot)', awsCode: 'P', basicType: 'Tapón', supplementary: [],
+                fullSymbol: 'O',
+                explanation: 'Soldadura hecha dentro de un agujero circular (tapón) o ranurado (slot) en una de las piezas, fusionándola con la pieza subyacente.',
+                dimensions: 'El diámetro y el espaciado del agujero se especifican en el símbolo.',
+                diagramSVG: '<svg class="diagram-svg" width="100%" height="100" viewBox="0 0 200 100"><rect x="10" y="50" width="180" height="40" fill="#4a4a4a"/><circle cx="100" cy="50" r="15" fill="#1a1a1a" stroke="#E0E0E0" stroke-width="2"/><circle cx="100" cy="50" r="13" class="weld-area" stroke-width="0"/></svg>',
+            },
+             {
+                id: 'todoalrededor', name: 'Símbolo Suplementario: Todo Alrededor', awsCode: 'ALL', basicType: 'Suplementario', supplementary: ['ALL'],
+                fullSymbol: 'Círculo alrededor del codo',
+                explanation: 'Indica que el tipo de soldadura especificado debe aplicarse continuamente en todo el perímetro de la unión o pieza.',
+                dimensions: 'Se aplica a la soldadura básica especificada en el símbolo.',
+                diagramSVG: '<svg class="diagram-svg" width="100%" height="100" viewBox="0 0 200 100"><rect x="40" y="40" width="120" height="20" fill="#4a4a4a" stroke="#E0E0E0"/><circle cx="100" cy="50" r="40" fill="none" stroke="#E3001B" stroke-width="3"/></svg>',
+            },
+             {
+                id: 'encampo', name: 'Símbolo Suplementario: Soldadura en Campo', awsCode: 'FIELD', basicType: 'Suplementario', supplementary: ['FIELD'],
+                fullSymbol: 'Bandera Negra',
+                explanation: 'Indica que la soldadura no se realizará en el taller de fabricación (shop), sino en el sitio de construcción o campo.',
+                dimensions: 'No tiene dimensiones, es una instrucción de ubicación.',
+                diagramSVG: '<svg class="diagram-svg" width="100%" height="100" viewBox="0 0 200 100"><line x1="50" y1="50" x2="150" y2="50" class="reference-line"/><polygon points="120,50 120,20 150,20" fill="#E3001B"/></svg>',
+            },
+        ];
+
+        // --- VARIABLES DE ESTADO Y ELEMENTOS DEL DOM ---
+        const state = {
+            currentFilter: null, // Filtro por tipo básico (Filete, Bisel, etc.)
+            currentSearch: '',
+            currentSupplementaryFilter: null, // Filtro por suplementario (Todo Alrededor, En Campo)
+        };
+        
+        const basicSymbolSelectors = document.getElementById('basic-symbol-selectors');
+        const supplementarySymbolSelectors = document.getElementById('supplementary-symbol-selectors');
+        const resultsList = document.getElementById('results-list');
+        const navigationView = document.getElementById('navigation-view');
+        const detailView = document.getElementById('detail-view');
+        const backButton = document.getElementById('back-button');
+        const searchInput = document.getElementById('search-input');
+
+        // --- DEFINICIONES DE NAVEGACIÓN VISUAL ---
+
+        // Tipos básicos para los botones grandes de la Pantalla Principal
+        const BASIC_TYPES = [
+            { id: 'Filete', name: 'Filete', icon: 'fas fa-angle-right' },
+            { id: 'Bisel', name: 'Bisel/Ranura', icon: 'fas fa-angle-down' },
+            { id: 'Tapón', name: 'Tapón/Ranura', icon: 'fas fa-dot-circle' },
+            { id: 'Punto', name: 'Punto/Proyección', icon: 'fas fa-bullseye' },
+        ];
+
+        // Tipos suplementarios para filtros rápidos
+        const SUPPLEMENTARY_TYPES = [
+            { id: 'ALL', name: 'Todo Alrededor', icon: 'fas fa-undo-alt' },
+            { id: 'FIELD', name: 'En Campo', icon: 'fas fa-flag' },
+        ];
+
+        // --- FUNCIONES LÓGICAS ---
+
+        // 1. Renderiza los selectores iniciales (Botones de navegación)
+        function renderSelectors(elements, container, filterKey, type) {
+            container.innerHTML = '';
+            elements.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'symbol-card p-3 rounded-lg flex flex-col items-center justify-center text-center';
+                btn.dataset[filterKey] = item.id;
+                
+                let iconHtml = item.icon ? `<i class="${item.icon} text-xl mb-1 text-bds-red"></i>` : '';
+                btn.innerHTML = `${iconHtml}<span class="text-sm">${item.name}</span>`;
+
+                btn.addEventListener('click', () => handleFilter(item.id, filterKey, type));
+                container.appendChild(btn);
+            });
+        }
+
+        // 2. Manejador de Filtros
+        function handleFilter(value, key, type) {
+            
+            // Limpiar la clase 'selected' de todos los botones de este tipo
+            document.querySelectorAll(`#${type} .symbol-card`).forEach(el => el.classList.remove('selected'));
+
+            // Aplicar o limpiar el filtro y la clase 'selected'
+            const isCurrentlySelected = state[key] === value;
+
+            if (isCurrentlySelected) {
+                state[key] = null;
+            } else {
+                state[key] = value;
+                // Aplicar la clase 'selected' al botón presionado
+                document.querySelector(`[data-${key}="${value}"]`).classList.add('selected');
+            }
+
+            // Forzar la actualización de la lista de resultados
+            updateResultsList();
+        }
+
+        // 3. Actualiza la lista de resultados basada en los filtros y la búsqueda
+        function updateResultsList() {
+            resultsList.innerHTML = '';
+            
+            const filteredSymbols = WELD_SYMBOLS_DB.filter(symbol => {
+                const passesBasicFilter = !state.currentFilter || symbol.basicType === state.currentFilter || symbol.basicType === 'Suplementario';
+                const passesSupplementaryFilter = !state.currentSupplementaryFilter || symbol.supplementary.includes(state.currentSupplementaryFilter);
+                
+                const searchLower = state.currentSearch.toLowerCase();
+                const passesSearch = !searchLower || 
+                                     symbol.name.toLowerCase().includes(searchLower) ||
+                                     symbol.awsCode.toLowerCase().includes(searchLower);
+                
+                return passesBasicFilter && passesSupplementaryFilter && passesSearch;
+            });
+
+            if (filteredSymbols.length === 0) {
+                resultsList.innerHTML = `<p class="text-gray-500 text-center mt-6">No se encontraron símbolos que coincidan con la selección.</p>`;
+                return;
+            }
+
+            filteredSymbols.forEach(symbol => {
+                const card = document.createElement('div');
+                card.className = 'symbol-card p-3 rounded-xl flex justify-between items-center bg-gray-700/50';
+                card.innerHTML = `
+                    <div>
+                        <p class="font-bold text-bds-light">${symbol.name}</p>
+                        <p class="text-xs text-bds-yellow">Código AWS: ${symbol.awsCode}</p>
+                    </div>
+                    <div class="text-xl font-mono">${symbol.fullSymbol}</div>
+                `;
+                card.addEventListener('click', () => showSymbolDetail(symbol.id));
+                resultsList.appendChild(card);
+            });
+        }
+
+        // 4. Muestra la vista de detalle de un símbolo
+        function showSymbolDetail(symbolId) {
+            const symbol = WELD_SYMBOLS_DB.find(s => s.id === symbolId);
+
+            if (!symbol) {
+                alert('Símbolo no encontrado.');
+                return;
+            }
+
+            document.getElementById('detail-name').textContent = symbol.name;
+            document.getElementById('detail-aws').textContent = `Código AWS: ${symbol.awsCode}`;
+            document.getElementById('detail-full-symbol').textContent = symbol.fullSymbol;
+            document.getElementById('detail-explanation').textContent = symbol.explanation;
+            document.getElementById('detail-dimensions').textContent = symbol.dimensions;
+            document.getElementById('detail-diagram').innerHTML = symbol.diagramSVG; // Inyectar el SVG
+            
+            navigationView.classList.add('hidden');
+            detailView.classList.remove('hidden');
+        }
+
+        // 5. Vuelve a la vista de navegación
+        function goBackToNavigation() {
+            detailView.classList.add('hidden');
+            navigationView.classList.remove('hidden');
+            // Opcional: Limpiar los filtros al volver si la experiencia así lo requiere.
+            // Por ahora, se mantienen los filtros activos para facilitar la revisión.
+        }
+
+        // --- EVENT LISTENERS E INICIALIZACIÓN ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Inicializar selectores visuales
+            renderSelectors(BASIC_TYPES, basicSymbolSelectors, 'currentFilter', 'basic-symbol-selectors');
+            renderSelectors(SUPPLEMENTARY_TYPES, supplementarySymbolSelectors, 'currentSupplementaryFilter', 'supplementary-symbol-selectors');
+            
+            // Listener del botón de Volver
+            backButton.addEventListener('click', goBackToNavigation);
+
+            // Listener de la barra de búsqueda
+            searchInput.addEventListener('input', (e) => {
+                state.currentSearch = e.target.value;
+                updateResultsList();
+            });
+
+            // Mostrar todos los símbolos al inicio
+            updateResultsList();
+        });
+    </script>
+    
+</body>
+</html>
